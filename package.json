@@ -1,0 +1,10 @@
+{
+  "name": "leadflow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LeadFlow - bilingual (Arabic RTL / English) CRM and lead pipeline: kanban stages, contacts, notes, follow-up reminders, dashboard.",
+  "scripts": { "dev": "node dev-server.mjs", "test": "node test/logic.test.mjs" },
+  "dependencies": { "@vercel/blob": "^1.0.0" },
+  "license": "MIT"
+}
