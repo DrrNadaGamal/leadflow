@@ -62,4 +62,4 @@ This is a portfolio demo, not a CRM product.
 
 ## Credit
 
-Product direction and scope: Nada Gamal. Implementation is AI-assisted. MIT licensed.
+Product direction and scope: Nada Gamal. MIT licensed.
