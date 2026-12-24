@@ -1,43 +1,39 @@
-import { put, list, del } from '@vercel/blob';
 import { applyOp, seed, view } from './_logic.js';
 
-// Versioned blobs: every save writes a NEW pathname (state-<timestamp>.json), so a read can never hit a
-// CDN-cached older copy of the same URL. The newest version wins; older ones are deleted after each save.
-const PREFIX = 'leadflow/state-';
-const RESET_MS = 6 * 60 * 60 * 1000; // public demo resets every 6 hours
+// Demo state lives in this serverless instance's memory. There is no external storage, so the public
+// demo can never be blocked by a storage quota. Every instance starts from the same seed and the demo
+// resets every 6 hours, exactly as before.
+const RESET_MS = 6 * 60 * 60 * 1000;
 
-async function latest() {
-  const { blobs } = await list({ prefix: PREFIX });
-  return blobs.sort((a, b) => b.pathname.localeCompare(a.pathname));
+let state = null;
+let startedAt = 0;
+
+function fresh() {
+  state = seed();
+  startedAt = Date.now();
+  return state;
 }
-async function load() {
-  try {
-    const [newest] = await latest();
-    if (!newest) throw new Error('empty');
-    const s = await (await fetch(newest.url, { cache: 'no-store' })).json();
-    if (Date.now() - s.resetAt > RESET_MS) throw new Error('expired');
-    return s;
-  } catch {
-    const s = seed(); await save(s); return s;
-  }
+
+function load() {
+  if (!state || Date.now() - startedAt > RESET_MS) return fresh();
+  return state;
 }
-async function save(s) {
-  const old = await latest().catch(() => []);
-  await put(PREFIX + String(Date.now()).padStart(15, '0') + '.json', JSON.stringify(s), { access: 'public', addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
-  if (old.length) await del(old.map((b) => b.url)).catch(() => {});
+
+function save(s) {
+  state = s;
 }
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    const state = await load();
+    const s = load();
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
       if (!body.op || typeof body.op.type !== 'string') return res.status(400).json({ error: 'missing op' });
-      try { applyOp(state, body.op); } catch (e) { return res.status(400).json({ error: e.message }); }
-      await save(state);
+      try { applyOp(s, body.op); } catch (e) { return res.status(400).json({ error: e.message }); }
+      save(s);
     } else if (req.method !== 'GET') return res.status(405).json({ error: 'method not allowed' });
-    res.status(200).json(view(state));
+    res.status(200).json(view(s));
   } catch (e) {
     res.status(500).json({ error: 'server error' });
   }
